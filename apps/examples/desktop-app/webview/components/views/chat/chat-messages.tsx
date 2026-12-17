@@ -22,13 +22,19 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { toast } from "@/hooks/use-toast";
 import type {
 	ChatMessage,
 	ChatMessageImage,
 	ChatSessionStatus,
 } from "@/lib/chat-schema";
-import { formatRunError } from "@/lib/run-error";
+import { t } from "@/lib/i18n";
+import {
+	formatRunError,
+	translateClineProviderStageText,
+	withoutClinePassOffer,
+} from "@/lib/run-error";
 import type { SessionChangeSet } from "@/lib/session-changes";
 import type { SessionImportTool } from "@/lib/session-import";
 import { cn } from "@/lib/utils";
@@ -52,7 +58,6 @@ import { ToolMessageBlock } from "./messages/tool-message-block";
 import { buildToolPresentation } from "./messages/tool-summaries";
 import { TurnReceipt } from "./messages/turn-receipt";
 import { WorkBlock } from "./messages/work-block";
-import { t } from "@/lib/i18n";
 import { TranscriptOutline } from "./transcript-outline";
 
 type ChatMessagesProps = {
@@ -142,6 +147,7 @@ function ChatMessagesImpl({
 	lastTurnChanges,
 	onReviewLastTurn,
 }: ChatMessagesProps) {
+	const { canPurchase } = useFeatureFlags().capabilities;
 	const hasMessages = messages.length > 0;
 	// Scanned from the tail without copying: this component re-renders on
 	// every stream flush, so a reversed array clone per render would churn
@@ -620,6 +626,7 @@ function ChatMessagesImpl({
 										return (
 											<MessageBubble
 												agentRole={child.agentRole}
+												canPurchase={canPurchase}
 												isLastAssistantMessage={
 													child.message.role === "assistant" &&
 													lastConversationMessage === child.message
@@ -690,6 +697,7 @@ function ChatMessagesImpl({
 										>
 											<MessageBubble
 												agentRole={agentRole}
+												canPurchase={canPurchase}
 												followsWorkingRows={followsWorkingRows}
 												isLastAssistantMessage={
 													message.role === "assistant" &&
@@ -860,7 +868,11 @@ function ChatMessagesImpl({
 								{shouldShowErrorBanner ? (
 									<div className="cline-chat-selectable mt-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
 										{lastErrorMessage?.content !== error ? (
-											<p>{error}</p>
+											<p>
+												{translateClineProviderStageText(
+													withoutClinePassOffer(error ?? "", canPurchase),
+												)}
+											</p>
 										) : null}
 										{errorAction ? (
 											<Button

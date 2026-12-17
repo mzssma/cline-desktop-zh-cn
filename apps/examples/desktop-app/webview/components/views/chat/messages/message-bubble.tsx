@@ -23,10 +23,15 @@ import type {
 	ChatMessageImage,
 	ChatMessageMedia,
 } from "@/lib/chat-schema";
+import { CLINE_PROVIDER_REMOVED_GUIDANCE } from "@/lib/cline-provider-stage";
 import {
 	getComposerHighlights,
 	useKnownComposerTokens,
 } from "@/lib/composer-tokens";
+import {
+	needsAnotherProvider,
+	translateClineProviderStageText,
+} from "@/lib/run-error";
 import { cn } from "@/lib/utils";
 import { MemoizedMarkdown } from "../../../ui/markdown";
 import { formatChatMessageContent } from "../message-content";
@@ -130,6 +135,7 @@ function MessageMedia({
 // re-rendering (and re-running their Markdown pipeline) per flush.
 export const MessageBubble = memo(function MessageBubble({
 	agentRole,
+	canPurchase = true,
 	message,
 	runCount,
 	isStreaming = false,
@@ -185,8 +191,10 @@ export const MessageBubble = memo(function MessageBubble({
 	/** Pulls the bubble closer to the working rows (tool calls/run summary)
 	 * directly above it, which it answers. */
 	followsWorkingRows?: boolean;
-	/** Opens the page where the credentials of a failed turn's provider can
-	 * be fixed (Settings → Account for Cline, Settings → Providers otherwise). */
+	/** False once the Cline provider stage stops purchases. */
+	canPurchase?: boolean;
+	/** Opens the page that fixes a failed turn: Settings → Account for Cline
+	 * credentials, Settings → Providers otherwise or to choose another provider. */
 	onFixCredentials?: (target: "account" | "models") => void;
 	reasoningContent: string;
 	reasoningRedacted: boolean;
@@ -203,23 +211,32 @@ export const MessageBubble = memo(function MessageBubble({
 	if (isSystemSteeringMessage(message)) {
 		return null;
 	}
-	const displayContent = formatChatMessageContent(
+	const formattedContent = formatChatMessageContent(
 		message.role,
 		message.content,
 		message.meta?.providerId,
 		message.meta?.providerAuth,
 		message.meta?.messageKind,
+		canPurchase,
 	);
-	const credentialAction =
-		isError &&
-		onFixCredentials &&
-		message.meta?.reason === "credentials" &&
-		message.meta.providerId
-			? resolveCredentialFailureAction(
-					message.meta.providerId,
-					message.meta.providerAuth,
-				)
-			: null;
+	// The removed-stage block is guidance, so it skips the red error style.
+	// Match on the English text, then translate it for display.
+	const providerBlocked =
+		isError && formattedContent.endsWith(CLINE_PROVIDER_REMOVED_GUIDANCE);
+	const fixAction =
+		!isError || !onFixCredentials
+			? null
+			: needsAnotherProvider(formattedContent)
+				? { label: t("Open settings"), target: "models" as const }
+				: message.meta?.reason === "credentials" && message.meta.providerId
+					? resolveCredentialFailureAction(
+							message.meta.providerId,
+							message.meta.providerAuth,
+						)
+					: null;
+	const displayContent = isError
+		? translateClineProviderStageText(formattedContent)
+		: formattedContent;
 	const shouldRenderAssistantActions =
 		message.role === "assistant" &&
 		!isStreaming &&
@@ -270,9 +287,14 @@ export const MessageBubble = memo(function MessageBubble({
 				isUser && "mt-4 first:mt-0",
 				followsWorkingRows && "-mt-2",
 			)}
-			from={agentRole}
+			from={providerBlocked ? "status" : agentRole}
 		>
-			<MessageContent className="flex min-w-0 flex-col gap-2 wrap-break-word">
+			<MessageContent
+				className={cn(
+					"flex min-w-0 flex-col gap-2 wrap-break-word",
+					providerBlocked && "rounded-md border border-border p-3",
+				)}
+			>
 				{reasoningContent || reasoningRedacted ? (
 					<ReasoningBlock
 						content={reasoningContent}
@@ -310,15 +332,15 @@ export const MessageBubble = memo(function MessageBubble({
 					</div>
 				) : null}
 
-				{credentialAction ? (
+				{fixAction ? (
 					<div>
 						<Button
-							onClick={() => onFixCredentials?.(credentialAction.target)}
+							onClick={() => onFixCredentials?.(fixAction.target)}
 							size="sm"
 							type="button"
 							variant="outline"
 						>
-							{credentialAction.label}
+							{fixAction.label}
 						</Button>
 					</div>
 				) : null}

@@ -1,15 +1,5 @@
 "use client";
 
-import { Cpu, Loader2, Play, Settings2, Square } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "@/components/ui/popover";
-import { Progress } from "@/components/ui/progress";
-import { desktopClient } from "@/lib/desktop-client";
 import {
 	DEFAULT_LOCAL_CONTEXT_WINDOW,
 	describeModelPlacement,
@@ -21,7 +11,17 @@ import {
 	type LocalModelsStatus,
 	type LocalRuntime,
 	normalizeLocalModelName,
-} from "@/lib/local-models";
+} from "@cline/shared/browser";
+import { CircleStop, Cpu, Loader2, Play, Settings2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@/components/ui/popover";
+import { Progress } from "@/components/ui/progress";
+import { desktopClient } from "@/lib/desktop-client";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -245,7 +245,7 @@ export function LocalModelIndicator({
 							{pending === `unload:${running.name}` ? (
 								<Loader2 className="animate-spin" />
 							) : (
-								<Square />
+								<CircleStop />
 							)}
 							{t("Unload and free memory")}
 						</Button>
@@ -313,7 +313,7 @@ export function LocalModelIndicator({
 									{pending === `unload:${entry.name}` ? (
 										<Loader2 className="animate-spin" />
 									) : (
-										<Square />
+										<CircleStop />
 									)}
 									{t("Unload")}
 								</Button>
